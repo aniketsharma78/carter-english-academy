@@ -19,7 +19,7 @@ Run `npm run doctor` to see which groups are missing. Enter secrets in `.env.loc
 | WhatsApp | Set `WHATSAPP_PROVIDER=twilio`; add Twilio account SID, auth token and approved WhatsApp sender. Set `TWILIO_CONTENT_SID` for an approved template whose variable `1` contains the reminder text. Obtain learner opt-in and use templates where required by the provider. |
 | Zoom recording imports | Add `ZOOM_WEBHOOK_SECRET`, register `/api/webhooks/zoom`, and subscribe to `recording.completed`. Put the Zoom meeting ID into each matching session's external meeting ID field. Enable cloud recording in the Zoom account. Configure Bunny or Mux as the import destination. |
 | Study assistant (optional) | `OPENAI_API_KEY` and an account-available `OPENAI_STUDY_MODEL` supporting Responses file search. Enable the site setting, then explicitly add chosen materials to AI study notes from the teacher materials list. |
-| Scheduler | Set a strong `CRON_SECRET`. `vercel.json` requests a five-minute schedule; the hosting plan must support that cadence. Alternatively use an external scheduler to GET `/api/automations` with `Authorization: Bearer <CRON_SECRET>`. |
+| Scheduler | Set a strong `CRON_SECRET`. `vercel.json` runs once daily at 04:00 UTC so it works on Vercel Hobby. Time-sensitive 24-hour/15-minute reminders require Vercel Pro or an external scheduler that calls `/api/automations` every five minutes with `Authorization: Bearer <CRON_SECRET>`. |
 
 Use the same canonical origin everywhere, for example `http://127.0.0.1:3000` locally and your HTTPS domain in production. Set `NEXT_PUBLIC_APP_URL` accordingly.
 
