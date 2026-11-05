@@ -1,0 +1,34 @@
+alter table public.payments alter column amount type numeric(12,2);
+alter table public.payments add column if not exists provider_payment_id text;
+alter table public.checkout_attempts add column if not exists installment_id uuid references installments;
+create unique index installments_order on installments(user_id,course_id,due_at);
+drop function public.fulfil_payment(text,text,uuid,text,numeric,text);
+create function public.fulfil_payment(p_provider text,p_provider_id text,p_user uuid,p_course text,p_amount numeric,p_currency text,p_installment uuid default null,p_payment_id text default null) returns void language plpgsql security definer set search_path=public as $$ declare paid uuid; target text; existing record; begin
+ perform pg_advisory_xact_lock(hashtextextended(p_provider||p_provider_id,0));
+ select * into existing from payments where provider_id=p_provider_id;
+ if found then if existing.user_id<>p_user or existing.course_id<>p_course or lower(existing.currency)<>lower(p_currency) or existing.amount<>p_amount then raise exception 'Payment mismatch'; end if; if existing.status in ('paid','refund_pending','refunded') then return; end if; end if;
+ if p_installment is not null and not exists(select 1 from installments where id=p_installment and user_id=p_user and course_id=p_course and amount=p_amount and lower(currency)=lower(p_currency) and status='pending') then raise exception 'Instalment mismatch'; end if;
+ insert into payments(user_id,course_id,provider,provider_id,amount,currency,status,provider_payment_id) values(p_user,p_course,p_provider,p_provider_id,p_amount,upper(p_currency),'paid',p_payment_id) on conflict(provider_id) do update set status='paid',provider_payment_id=coalesce(excluded.provider_payment_id,payments.provider_payment_id) returning id into paid;
+ insert into enrollments(user_id,course_id,status) values(p_user,p_course,'active') on conflict(user_id,course_id) do update set status='active';
+ for target in select jsonb_array_elements_text(metadata->'bundle_courses') from courses where id=p_course and jsonb_typeof(metadata->'bundle_courses')='array' loop if exists(select 1 from courses where id=target and published) then insert into enrollments(user_id,course_id,status) values(p_user,target,'active') on conflict(user_id,course_id) do update set status='active'; end if; end loop;
+ if p_installment is not null then update installments set status='paid',payment_id=paid where id=p_installment; end if;
+ update checkout_attempts set status='paid' where provider_id=p_provider_id;
+end $$;
+revoke all on function public.fulfil_payment(text,text,uuid,text,numeric,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.fulfil_payment(text,text,uuid,text,numeric,text,uuid,text) to service_role;
+create function public.prepare_installments(p_user uuid,p_course text,p_count integer,p_total numeric,p_currency text) returns uuid language plpgsql security definer set search_path=public as $$ declare first_id uuid; n integer; part numeric; begin
+ if p_count<2 or p_count>12 or p_total<=0 then raise exception 'Invalid instalment plan'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_user||p_course,0));
+ select id into first_id from installments where user_id=p_user and course_id=p_course and status='pending' order by due_at limit 1; if found then return first_id; end if;
+ if exists(select 1 from installments where user_id=p_user and course_id=p_course and status='paid') then raise exception 'This plan has already been paid'; end if;
+ part=trunc(p_total*100/p_count)/100;
+ for n in 0..p_count-1 loop insert into installments(user_id,course_id,amount,currency,due_at) values(p_user,p_course,case when n=p_count-1 then p_total-part*(p_count-1) else part end,upper(p_currency),now()+make_interval(days=>30*n)) returning id into first_id; end loop;
+ select id into first_id from installments where user_id=p_user and course_id=p_course and status='pending' order by due_at limit 1; return first_id;
+end $$;
+revoke all on function public.prepare_installments(uuid,text,integer,numeric,text) from public,anon,authenticated;
+grant execute on function public.prepare_installments(uuid,text,integer,numeric,text) to service_role;
+create function public.join_session(p_session uuid) returns text language plpgsql security definer set search_path=public as $$ declare s record; begin select * into s from live_sessions where id=p_session; if not found or not can_learn(s.course_id) or s.starts_at>now()+interval '10 minutes' or s.starts_at<now()-interval '3 hours' or s.join_url is null then raise exception 'Class is not available to join'; end if; insert into attendance(user_id,session_id,course_id,attended) values(auth.uid(),p_session,s.course_id,true) on conflict(user_id,session_id) do update set attended=true; return s.join_url; end $$;
+revoke all on function public.join_session(uuid) from public,anon;
+grant execute on function public.join_session(uuid) to authenticated;
+create function public.recording_lesson() returns trigger language plpgsql security definer set search_path=public as $$ declare lid uuid; begin if new.recording_id is not null and new.recording_id<>'' and (tg_op='INSERT' or new.recording_id is distinct from old.recording_id) then insert into lessons(course_id,title,type,position) values(new.course_id,new.title||' - Replay','video',coalesce((select max(position)+1 from lessons where course_id=new.course_id),0)) returning id into lid; insert into lesson_content(lesson_id,course_id,content) values(lid,new.course_id,case when new.recording_id like 'mux:%' then jsonb_build_object('mux_playback_id',substring(new.recording_id from 5)) else jsonb_build_object('bunny_video_id',replace(new.recording_id,'bunny:','')) end); end if; return new; end $$;
+create trigger attach_replay after insert or update of recording_id on live_sessions for each row execute function recording_lesson();

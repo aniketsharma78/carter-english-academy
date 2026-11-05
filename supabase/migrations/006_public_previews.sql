@@ -1,0 +1,1 @@
+create policy anonymous_preview on public.lesson_content for select to anon using(exists(select 1 from public.lessons l join public.courses c on c.id=l.course_id where l.id=lesson_id and l.preview and c.published and (l.unlock_at is null or l.unlock_at<=now())));

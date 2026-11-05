@@ -1,0 +1,10 @@
+create index if not exists enrollments_active_course on enrollments(course_id,user_id) where status='active';
+create index if not exists lessons_course_order on lessons(course_id,position);
+create index if not exists progress_user_course on lesson_progress(user_id,course_id);
+create index if not exists submissions_assignment on submissions(assignment_id,user_id);
+create index if not exists questions_quiz on questions(quiz_id);
+create index if not exists doubts_user_course on doubts(user_id,course_id);
+create index if not exists replies_doubt on doubt_replies(doubt_id);
+create index if not exists sessions_start on live_sessions(starts_at);
+create index if not exists notification_jobs_due on notification_jobs(scheduled_at) where sent_at is null;
+create index if not exists payments_user_date on payments(user_id,created_at desc);

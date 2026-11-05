@@ -1,0 +1,16 @@
+insert into teacher_profile(name,bio,qualifications) values('Dr. Emily Carter','IELTS and spoken English coach helping ambitious learners find their voice.','["PhD in Applied Linguistics","CELTA certified","12 years teaching experience"]');
+insert into courses(id,title,description,price,published) values ('ielts-masterclass','IELTS Academic Masterclass','Eight weeks of focused preparation across all four skills.',8999,true),('speak-with-confidence','Speak with Confidence','Six weeks of real conversations and personal feedback.',4999,true),('ielts-starter','IELTS Starter Kit','Eight practical lessons to start your preparation.',0,true);
+insert into modules(course_id,title) select id,'Start with confidence' from courses;
+insert into lessons(course_id,module_id,title,preview,position) select course_id,id,'Welcome & your learning roadmap',true,0 from modules;
+insert into lessons(course_id,module_id,title,position) select course_id,id,'Build a strong foundation',1 from modules;
+insert into lesson_content(lesson_id,course_id,content) select id,course_id,'{"text":"Set a target score, schedule 30 minutes of daily practice, and record your first speaking response."}' from lessons;
+insert into quizzes(course_id,title,duration_minutes) values('ielts-starter','IELTS essentials',10);
+with q as (insert into questions(quiz_id,course_id,prompt,choices) select id,course_id,'How many sections are in the IELTS exam?','["Two","Three","Four","Five"]' from quizzes returning id) insert into answer_keys(question_id,answer,explanation) select id,'2','IELTS tests Listening, Reading, Writing and Speaking.' from q;
+insert into batches(course_id,title,schedule) values('ielts-masterclass','Evening achievers','{"days":["Tuesday","Thursday"],"time":"18:00","timezone":"Asia/Kolkata"}');
+insert into reviews(course_id,name,body,rating,approved) values('ielts-masterclass','Aditi Verma','The detailed writing feedback helped me reach Band 8.',5,true);
+insert into settings(value) values('{"brand":"Carter English Academy","teacher":"Dr. Emily Carter","paymentProvider":"razorpay"}');
+insert into assignments(course_id,title,instructions,due_at) values('ielts-masterclass','Writing Task 2: Practical life skills','Some people believe schools should focus on academic subjects. Others think practical life skills are equally important. Discuss both views and give your opinion. Write at least 250 words.',now()+interval '7 days');
+insert into announcements(course_id,title,body) values('ielts-masterclass','Small practice, real progress','Before our next class, record a 60-second description of a place you love. Focus on clear ideas rather than perfect grammar.');
+insert into live_sessions(course_id,batch_id,title,starts_at) select course_id,id,'Speaking circle: A memorable journey',now()+interval '2 days' from batches;
+insert into demo_slots(starts_at) select date_trunc('hour',now())+interval '1 day'+(n*interval '1 hour') from generate_series(1,4) n;
+insert into coupons(code,percent,expires_at) values('FIRST10',10,now()+interval '90 days');

@@ -1,0 +1,1 @@
+declare module 'player.js' { export class Player {constructor(element:HTMLIFrameElement);on(event:string,callback:(data:any)=>void):void;off(event:string):void;setCurrentTime(seconds:number):void;play():void;pause():void;} }

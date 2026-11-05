@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-demo-tests/
+.next-live-tests/
+supabase/.temp/
+supabase/.branches/
+.env*
+!.env.example
+test-results/
+playwright-report/
+*.tsbuildinfo
+LOCAL-ACCOUNTS.private.md
